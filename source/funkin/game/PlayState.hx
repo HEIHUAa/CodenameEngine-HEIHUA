@@ -992,6 +992,9 @@ class PlayState extends MusicBeatState
 			SaveWarning.warningFunc = saveWarn;
 			SaveWarning.saveFunc = () -> Charter.saveEverything(false);
 		}
+
+		// Post-load object-graph census (only with -gccensus; no-op otherwise).
+		funkin.backend.system.GcCensus.dump("playstate_create_end");
 	}
 
 	@:dox(hide) public override function createPost() {

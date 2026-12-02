@@ -95,6 +95,28 @@ final class CommandLineHandler {
 					}
 				case "-nocolor":
 					Main.noTerminalColor = true;
+				#if HXCPP_GC_TEST
+				case "-crashtest":
+					// GC crash-repro harness: clearMajor() every 5 seconds.
+					funkin.backend.system.GCEngine.crashTest = true;
+				case "-bgfull":
+					// Background stress mode: no auto-pause, no focus throttle.
+					funkin.backend.system.GCEngine.bgFullSpeed = true;
+				case "-gcballoon":
+					// Deterministic frag-finish crash repro: balloon + shrink +
+					// allocation storm, looping.
+					funkin.backend.system.GCEngine.balloonTest = true;
+				case "-gcballoonmain":
+					// Same, but without the worker thread: bisects whether the
+					// crash needs concurrent mutators.
+					funkin.backend.system.GCEngine.balloonTest = true;
+					funkin.backend.system.GCEngine.balloonMainOnly = true;
+				#end
+				case "-gccensus":
+					// Object-graph census: periodic GcCensus.dump -> gc_census.log
+					// (per-class live table + blob cache sums).  One extra full
+					// collect per dump; diagnostics only, never in normal play.
+					funkin.backend.system.GcCensus.enabled = true;
 				case "-nogpubitmap":
 					Main.forceGPUOnlyBitmapsOff = true;
 				case "-nocwdfix":
