@@ -54,6 +54,11 @@ class FunkinGame extends FlxGame {
 			return;
 		}
 		super.__enterFrame(deltaTime);
+		// The incremental GC's pacer is tick-driven: without a per-frame tick
+		// it never starts a cycle and every collection degenerates into a
+		// stop-the-world pause, so this call must run in every build.
+		GCEngine.tick(deltaTime);
+		GcCensus.tick(deltaTime);
 	}
 
 

@@ -161,6 +161,9 @@
 	<set name="BUILD_DIR" value="export/release-32bit" if="32bit" unless="debug"/>
 	<set name="BUILD_DIR" value="export/tracy" if="TRACY"/>
 	<set name="BUILD_DIR" value="latest/" if="beta"/>
+	<set name="BUILD_DIR" value="export/profiler" if="HXCPP_PROFILER" unless="debug"/>
+	<!-- Separate build tree for GC development so the normal release cache is untouched. -->
+	<set name="BUILD_DIR" value="export/gc" if="HXCPP_GC_TEST" unless="debug"/>
 
 	<app main="funkin.backend.system.Main" preloader="flixel.system.FlxPreloader"/>
 	<source name="source"/>
@@ -239,6 +242,30 @@
 	<haxedef name="HXCPP_GC_BLOCK_16K"/>
 	<!-- It can speed up memory allocation. -->
 	<haxedef name="HXCPP_GC_NURSERY"/>
+	<!-- GC diagnostics.  All off by default and zero-cost when unset; every
+	     one is forwarded to the hxcpp C++ build via common-defines.xml.
+	       HXCPP_GC_PERF   -> gc_perf.log   per-collect mark/collect timings
+	       HXCPP_GC_CENSUS -> gc_census.log live-object census per class
+	       HXCPP_GC_VERIFY -> heap verification pass (roughly doubles collect
+	                          cost, and forces single-threaded marking) -->
+	<!-- <haxedef name="HXCPP_GC_PERF"/> -->
+	<!-- <haxedef name="HXCPP_GC_CENSUS"/> -->
+	<!-- <haxedef name="HXCPP_GC_VERIFY"/> -->
+
+	<!-- Frame-tick driver for the incremental GC: GCEngine.tick calls
+	     __hxcpp_gc_frame_tick every frame (drives cycle finish at frame
+	     boundaries).  Required by the gcgc hxcpp runtime; a stock runtime
+	     without this export must NOT define it. -->
+	<!-- <haxedef name="HXCPP_GC_FRAME_TICK"/> -->
+
+	<!-- Dump-filter reinstall hook: the SEH crash-dump filter is active in
+	     the patched hxcpp runtime (Immix.cpp) and re-arms every frame; it
+	     writes a full dump to GC_CRASH_DUMP_DIR (see export\_dbg_launch.cmd).
+	     Leave on for GC builds; only strip for stock-gcgc A/B compares. -->
+	<!-- <haxedef name="GC_DUMP_FILTER_HOOK"/> -->
+
+	<!-- GC test harness: log the -song boot flow to gctest_boot.log. -->
+	<!-- <haxedef name="gcbootlog"/> -->
 	<!-- This seems to causes more harm, but to be fair, its mostly because of text rendering -->
 	<!-- This is really important to fix honestly, try to get cairo text rendering not memory leak in the future -->
 	<!--<haxedef name="HXCPP_GC_DYNAMIC_SIZE"/>-->

@@ -180,11 +180,21 @@ class MainState extends FlxState {
 
 		if (!initiated) {
 			if (Main.goToSong != null) {
+				#if gcbootlog
+				sys.io.File.append("gctest_boot.log").writeString('MainState: goToSong=${Main.goToSong} diff=${Main.goToDifficulty}\n');
+				#end
 				if (Main.goToCharter) FlxG.switchState(new funkin.editors.charter.Charter(Main.goToSong, Main.goToDifficulty, Main.goToVariation));
 				else {
 					PlayState.loadSong(Main.goToSong, Main.goToDifficulty, Main.goToVariation);
+					#if gcbootlog
+					sys.io.File.append("gctest_boot.log").writeString('loadSong done, SONG=${PlayState.SONG != null ? "parsed" : "null"}\n');
+					#end
 					FlxG.switchState(new PlayState());
 				}
+			} else {
+				#if gcbootlog
+				sys.io.File.append("gctest_boot.log").writeString('MainState: goToSong is NULL!\n');
+				#end
 			}
 		}
 		initiated = true;

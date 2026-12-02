@@ -272,6 +272,30 @@ final class Windows {
 		return 0;
 	}
 
+	@:functionCode("
+		PROCESS_MEMORY_COUNTERS_EX pmc;
+		if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc))) {
+			return (double)pmc.PeakWorkingSetSize;
+		}
+		return 0.0;
+	")
+	public static function getCurrentProcessMemoryPeak():Float
+	{
+		return 0;
+	}
+
+	@:functionCode("
+		PROCESS_MEMORY_COUNTERS_EX pmc;
+		if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc))) {
+			return (double)pmc.PagefileUsage;
+		}
+		return 0.0;
+	")
+	public static function getCurrentProcessCommit():Float
+	{
+		return 0;
+	}
+
 	@:functionCode('
 		typedef LONG (WINAPI *RtlGetVersionFn)(PRTL_OSVERSIONINFOW);
 

@@ -266,6 +266,9 @@ class Main extends Sprite
 	}
 
 	private static function onStateSwitchPost() {
+		#if gcbootlog
+		sys.io.File.append("gctest_boot.log").writeString('state-> ' + Type.getClassName(Type.getClass(FlxG.state)) + '\n');
+		#end
 		// manual asset clearing since base openfl one does'nt clear lime one
 		// does'nt clear bitmaps since flixel fork does it auto
 
