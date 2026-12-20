@@ -54,10 +54,10 @@ final class CrashHandler {
 		hl.Api.setErrorHandler(onError);
 		#end
 		#if (cpp && windows)
-		// Replaces hxcpp's shadow stack: hard crashes get a real native stack,
-		// resolved through crash.sym (-Dcrash_sym builds) or the link pdb
-		// (default builds, dbghelp at runtime). Haxe exception stacks are
-		// captured on the exception path and resolved lazily (NativeStackTrace).
+		// Release builds replace hxcpp's shadow stack: hard crashes get a real
+		// native stack, resolved through crash.sym (-Dcrash_sym builds) or the
+		// link pdb (default builds, dbghelp at runtime); Haxe exception stacks
+		// use the csym bridge. Debug builds keep HXCPP_STACK_LINE/TRACE.
 		NativeCrash.setBuildInfo(funkin.backend.system.Flags.COMMIT_HASH);
 		NativeCrash.install();
 		if (!NativeCrash.ready())

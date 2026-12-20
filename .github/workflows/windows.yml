@@ -37,7 +37,7 @@ jobs:
           haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-vscheck --no-gitcheck
       - name: Building the game
         run: |
-          haxelib run lime build windows -DCOMPILE_EXPERIMENTAL
+          haxelib run lime build windows -DCOMPILE_EXPERIMENTAL -Dcrash_sym
       - name: Uploading artifact (executable)
         uses: actions/upload-artifact@v7
         with:
@@ -45,6 +45,7 @@ jobs:
           path: |
             export/release/windows/bin/CodenameEngine.exe
             export/release/windows/bin/lime.ndll
+            export/release/windows/bin/crash.sym
       - name: Uploading artifact (entire build)
         uses: actions/upload-artifact@v7
         with:

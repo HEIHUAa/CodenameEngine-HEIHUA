@@ -10,8 +10,9 @@ package funkin.backend.system.crash;
  *                          exception stack bridge (csym_haxe_stack.h)
  *   NativeCrashPosix    -- crash.sym + _Unwind_Backtrace         (Linux/macOS, todo)
  *
- * Windows never compiles hxcpp's shadow stack; without any symbols the crash
- * filter still installs and reports module+offset frames.
+ * Windows release builds never compile hxcpp's shadow stack (debug builds keep
+ * HXCPP_STACK_LINE/TRACE); without any symbols the crash filter still installs
+ * and reports module+offset frames.
  */
 final class NativeCrash {
 	/**

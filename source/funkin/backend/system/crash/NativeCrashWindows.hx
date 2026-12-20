@@ -5,9 +5,10 @@ import external.LinkerMacro;
 /**
  * Windows implementation of NativeCrash.
  *
- * Replaces hxcpp's HXCPP_STACK_TRACE bookkeeping: instead of paying a per-call
- * cost to maintain a shadow stack, the OS unwinds the real stack at the moment
- * of the crash and every address is resolved through one of two symbol sources:
+ * Release-build replacement for hxcpp's HXCPP_STACK_TRACE bookkeeping: instead
+ * of paying a per-call cost to maintain a shadow stack, the OS unwinds the real
+ * stack at the moment of the crash and every address is resolved through one of
+ * two symbol sources:
  *
  *   CRASH_SYM builds (-Dcrash_sym):  crash.sym next to the exe -- small,
  *     self-contained, for shipped builds. A pdb is never consulted, so a stale
@@ -16,6 +17,8 @@ import external.LinkerMacro;
  *     linked with (export/<build>/windows/obj/engine.pdb on a dev machine).
  *     crash.sym is never opened, so leftovers from older builds cannot leak in.
  *   Neither available: frames degrade to "module+offset".
+ *   Debug builds (-debug): never use CRASH_SYM; they keep HXCPP_STACK_LINE/
+ *     HXCPP_STACK_TRACE and the original NativeStackTrace shadow stack.
  *
  * The same resolver also gives Haxe exception stacks back without the shadow
  * stack: a vectored exception handler snapshots native return addresses when a

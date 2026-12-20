@@ -196,13 +196,28 @@ class PostBuild {
 				v = v.substr(0, v.length - 1);
 			if (v != "") bases.push(v);
 		}
+		// VSINSTALLDIR (set by a Developer Command Prompt) is the edition folder.
+		for (b in bases) {
+			final direct = '$b/VC/Auxiliary/Build/vcvars64.bat';
+			if (FileSystem.exists(direct)) return direct;
+		}
+		// Install folders use the release year for VS 2017-2022 ("2022", "2019")
+		// and the major version for VS 2026+ ("18"); enumerate instead of guessing.
 		for (d in ["C", "D", "E", "F", "G", "H", "I", "J"]) bases.push('$d:');
-		for (b in bases)
-			for (ver in ["18", "17", "16"])
-				for (ed in ["BuildTools", "Community", "Professional", "Enterprise"]) {
-					final p = '$b/Microsoft Visual Studio/$ver/$ed/VC/Auxiliary/Build/vcvars64.bat';
+		for (b in bases) {
+			final root = '$b/Microsoft Visual Studio';
+			if (!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
+			final versions = try FileSystem.readDirectory(root) catch (_:Dynamic) [];
+			for (ver in versions) {
+				final verDir = '$root/$ver';
+				if (!FileSystem.isDirectory(verDir)) continue;
+				final editions = try FileSystem.readDirectory(verDir) catch (_:Dynamic) [];
+				for (ed in editions) {
+					final p = '$verDir/$ed/VC/Auxiliary/Build/vcvars64.bat';
 					if (FileSystem.exists(p)) return p;
 				}
+			}
+		}
 		return null;
 	}
 

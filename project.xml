@@ -233,11 +233,13 @@
 	<haxedef name="HXCPP_M32" if="32bit"/>
 	<!-- Native crash reports (opt-in with -Dcrash_sym): let the OS unwind the real
 	     stack at crash time and resolve it through crash.sym (tools/sym/MakeSym.hx).
-	     The default build generates no crash.sym -- debug crashes locally straight
-	     from engine.pdb (cdb/VS), which costs link time only, never runtime speed.
-	     Windows never pays for hxcpp's shadow stack; Linux/macOS keep
-	     HXCPP_STACK_LINE/TRACE until NativeCrashPosix exists. -->
-	<define name="CRASH_SYM" if="crash_sym windows"/>
+	     Cloud release builds pass -Dcrash_sym so shipped artifacts use crash.sym;
+	     local release builds keep the link pdb (engine.pdb) for cdb/VS debugging,
+	     which costs link time only, never runtime speed.
+	     Windows debug builds never use CRASH_SYM and keep hxcpp's shadow stack
+	     (HXCPP_STACK_LINE/TRACE) for conservative Haxe exception stacks.
+	     Linux/macOS keep HXCPP_STACK_LINE/TRACE until NativeCrashPosix exists. -->
+	<define name="CRASH_SYM" if="crash_sym windows" unless="debug"/>
 	<!-- Debug info exists for symbol extraction / native debugging; it does not
 	     affect codegen. -->
 	<haxedef name="HXCPP_DEBUG_LINK" if="windows"/>
@@ -257,21 +259,26 @@
 	<!-- This is really important to fix honestly, try to get cairo text rendering not memory leak in the future -->
 	<!--<haxedef name="HXCPP_GC_DYNAMIC_SIZE"/>-->
 	<haxedef name="HXCPP_CHECK_POINTER"/>
-	<!-- Windows never gets hxcpp's shadow stack (crash.sym covers it when built with
-	     -Dcrash_sym); other cpp targets keep it until NativeCrashPosix exists. -->
+	<!-- Windows debug builds keep hxcpp's shadow stack (HXCPP_STACK_LINE/TRACE)
+	     for conservative Haxe exception stacks; release builds use crash.sym
+	     (-Dcrash_sym) or the link pdb instead. Other cpp targets keep it until
+	     NativeCrashPosix exists. -->
 	<haxedef name="HXCPP_STACK_LINE" unless="windows"/>
 	<haxedef name="HXCPP_STACK_TRACE" unless="windows"/>
+	<haxedef name="HXCPP_STACK_LINE" if="windows debug"/>
+	<haxedef name="HXCPP_STACK_TRACE" if="windows debug"/>
 	<!--<haxedef name="HXCPP_CATCH_SEGV"/>-->
 	<haxedef name="HXCPP_FAST_LINK" unless="debug || HXCPP_OPTIMIZE_LINK"/>
 	<!--<haxedef name="HXCPP_ALIGN_ALLOC"/>--> <!--hxcpp.h(71): warning C4005: 'HXCPP_ALIGN_ALLOC': macro redefinition-->
 
 	<haxedef name="analyzer-optimize" unless="debug"/>
 
-	<!-- Crash symbol table (opt-in: -Dcrash_sym or -DCRASH_SYM): after a Windows build relinks,
-	     rebuild <BUILD_DIR>/windows/bin/crash.sym from the fresh exe + engine.pdb (tools/sym/PostBuild.hx
-	     dispatches to the platform extractor in tools/sym/<platform>/). Works for plain
-	     `lime build windows -Dcrash_sym` too, not just the local build-low wrapper. No-op on
-	     other hosts/platforms and whenever the link was skipped; lime ignores the exit code so
-	     a failure never breaks the build. -->
-	<postbuild cmd="haxe -cp tools/sym --run PostBuild" if="crash_sym || CRASH_SYM"/>
+	<!-- Crash symbol table (opt-in: -Dcrash_sym or -DCRASH_SYM; debug builds never run it):
+	     after a Windows build relinks, rebuild <BUILD_DIR>/windows/bin/crash.sym from the
+	     fresh exe + engine.pdb (tools/sym/PostBuild.hx dispatches to the platform extractor
+	     in tools/sym/<platform>/). Cloud release workflows pass -Dcrash_sym; plain
+	     `lime build windows -Dcrash_sym` works too, not just the local build-low wrapper.
+	     No-op on other hosts/platforms and whenever the link was skipped; lime ignores the
+	     exit code so a failure never breaks the build. -->
+	<postbuild cmd="haxe -cp tools/sym --run PostBuild" if="crash_sym || CRASH_SYM" unless="debug"/>
 </project>
