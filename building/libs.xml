@@ -5,7 +5,7 @@
 
 		<!-- Hxcpp & OpenFL & Lime (Required for Flixel) -->
 		<git name="hxcpp" url="https://github.com/CodenameCrew/cne-hxcpp"/>
-		<git name="openfl" url="https://github.com/CodenameCrew/cne-openfl" ref="cne" skipDeps="true"/>
+		<git name="openfl" url="https://github.com/HEIHUAa/cne-openfl" ref="optimize" skipDeps="true"/>
 		<git name="lime" url="https://github.com/CodenameCrew/cne-lime" ref="cne" skipDeps="true"/>
 
 		<!-- Flixel -->
@@ -14,7 +14,7 @@
 
 		<!-- CNE Core Libraries -->
 		<git name="flixel-animate" url="https://github.com/CodenameCrew/cne-flixel-animate" ref="experimental" skipDeps="true"/>
-		<git name="hscript-improved" url="https://github.com/CodenameCrew/hscript-improved" ref="codename-dev"/>
+		<git name="hscript-improved" url="https://github.com/CodenameCrew/hscript-improved" ref="overhaul/optimize-jump-instructions"/>
 		<lib name="hxWebSockets"/>
 
 		<!-- Other Libraries -->
