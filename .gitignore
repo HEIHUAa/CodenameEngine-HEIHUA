@@ -15,3 +15,6 @@ addons/*
 dev-libs/
 *.sum
 .vs/
+tools/bin/windows/dbghelp.dll
+tools/sym/source-methods.txt
+tools/bin/windows/pdb_dump.exe

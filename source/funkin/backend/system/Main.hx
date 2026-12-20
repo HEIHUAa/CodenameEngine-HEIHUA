@@ -15,7 +15,8 @@ import funkin.backend.assets.ModsFolder;
 import funkin.backend.system.console.ConsoleUI;
 import funkin.backend.system.framerate.Framerate;
 import funkin.backend.system.framerate.SystemInfo;
-import funkin.backend.system.modules.*;
+import funkin.backend.system.modules.CrashHandler;
+import funkin.backend.system.modules.FunkinCache;
 import funkin.backend.utils.ThreadUtil;
 import funkin.editors.SaveWarning;
 import funkin.options.PlayerSettings;
@@ -70,6 +71,9 @@ class Main extends Sprite
 	// You can pretty much ignore everything from here on - your code should go in your states.
 
 	public static function preInit() {
+		#if (cpp && windows)
+		funkin.backend.system.crash.NativeCrash.install();
+		#end
 		#if sys
 		funkin.backend.utils.NativeAPI.registerAsDPICompatible();
 		funkin.backend.system.CommandLineHandler.parseCommandLine(Sys.args());

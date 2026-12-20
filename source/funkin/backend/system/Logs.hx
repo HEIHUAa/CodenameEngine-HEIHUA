@@ -141,8 +141,8 @@ final class Logs {
 		#end
 
 		#if IMGUI_ENABLED
-		@:privateAccess
-		ConsoleUI.instance.addToConsole(text);
+		@:privateAccess if (ConsoleUI.instance != null)
+			ConsoleUI.instance.addToConsole(text);
 		#end
 	}
 

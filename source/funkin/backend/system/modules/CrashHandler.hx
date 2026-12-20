@@ -1,5 +1,6 @@
 package funkin.backend.system.modules;
 
+import funkin.backend.system.crash.NativeCrash;
 import flixel.FlxState;
 import funkin.backend.assets.ModsFolder;
 import funkin.backend.scripting.Script;
@@ -52,6 +53,28 @@ final class CrashHandler {
 		#elseif hl
 		hl.Api.setErrorHandler(onError);
 		#end
+		#if (cpp && windows)
+		// Replaces hxcpp's shadow stack: hard crashes get a real native stack,
+		// resolved through crash.sym (-Dcrash_sym builds) or the link pdb
+		// (default builds, dbghelp at runtime). Haxe exception stacks are
+		// captured on the exception path and resolved lazily (NativeStackTrace).
+		NativeCrash.setBuildInfo(funkin.backend.system.Flags.COMMIT_HASH);
+		NativeCrash.install();
+		if (!NativeCrash.ready())
+			Logs.trace('native symbols unavailable: crash frames will degrade to module+offset', WARNING, "CrashHandler");
+		// test hooks fire even without symbols, so the missing-symbol note in
+		// the report can be verified too
+		var crashMode:Null<String> = null;
+		for (arg in Sys.args()) {
+			if (arg == "--test-crash" || arg == "--test-crash=av") crashMode = "av";
+			else if (arg.substr(0, 13) == "--test-crash=") crashMode = arg.substr(13);
+			else if (arg == "--test-haxe-stack") runStackSelfTest();
+		}
+		if (crashMode != null)
+			NativeCrash.testCrash(crashMode);
+		#end
+		// If the previous run died hard, show that report in the normal crash screen.
+		checkLastCrash();
 		//trace("CrashHandler Init!! yeeeessss");
 	}
 
@@ -68,9 +91,146 @@ final class CrashHandler {
 	static function onError(message:Dynamic):Void {
 		// hxcpp shows a native dialog and calls exit(1) if this handler returns.
 		// A normal throw skips that and comes back through onUncaughtError.
-		if (!blocking)
+		// On Windows critical errors capture the stack right here instead of
+		// reading a possibly stale last-exception snapshot; the frames belonging
+		// to this handler itself are dropped afterwards.
+		if (!blocking) {
+			#if (cpp && windows)
+			present(Std.string(message), stackAtError());
+			#else
 			present(Std.string(message), CallStack.exceptionStack());
+			#end
+		}
 		throw Std.string(message);
+	}
+	#end
+
+	#if (cpp && windows)
+	static function stackAtError():Array<StackItem> {
+		var stack = CallStack.callStack();
+		while (stack.length > 0) {
+			var drop = false;
+			switch (stack[0]) {
+				case FilePos(Method(cls, fn), _, _, _), Method(cls, fn):
+					drop = cls != null && cls.indexOf("CrashHandler") >= 0 && (fn == "onError" || fn == "stackAtError");
+				default:
+			}
+			if (!drop) break;
+			stack.shift();
+		}
+		return stack;
+	}
+	#end
+
+	static var pendingReport:String;
+
+	/**
+	 * A hard crash cannot draw anything, so NativeCrash only writes crash.log
+	 * next to the exe and lets the process die. Pick that file up on the next
+	 * launch, archive it so it is shown once, and hand it to the crash screen.
+	 */
+	static function checkLastCrash():Void {
+		#if (cpp && windows)
+		try {
+			var path = findCrashLogPath();
+			if (path == null) return;
+			var text = sys.io.File.getContent(path);
+			archiveCrashLog(path);
+			if (text == null || text.length == 0) return;
+			pendingReport = text;
+			// stage is not ready during init; show it once the game loop is running
+			Timer.delay(showPendingReport, 1000);
+		} catch (err:Dynamic) {
+			trace('[crash] could not read the previous crash log: $err');
+		}
+		#end
+	}
+
+	static function showPendingReport():Void {
+		var report = pendingReport;
+		pendingReport = null;
+		if (report != null) presentRaw(report);
+	}
+
+	#if (cpp && windows)
+	// matches NativeCrashWindows openCrashLog: exe folder, then LOCALAPPDATA,
+	// then TEMP/TMP; the first existing file wins
+	static function crashLogCandidates():Array<String> {
+		var out:Array<String> = [];
+		var exe = Sys.executablePath();
+		var cut = Std.int(Math.max(exe.lastIndexOf("/"), exe.lastIndexOf("\\")));
+		out.push(exe.substr(0, cut + 1) + "crash.log");
+		var local = Sys.getEnv("LOCALAPPDATA");
+		if (local != null && local.length > 0)
+			out.push(Path.addTrailingSlash(local) + "CodenameEngine/crash.log");
+		for (name in ["TEMP", "TMP"]) {
+			var dir = Sys.getEnv(name);
+			if (dir != null && dir.length > 0) {
+				out.push(Path.addTrailingSlash(dir) + "CodenameEngine/crash.log");
+				break;
+			}
+		}
+		return out;
+	}
+
+	static function findCrashLogPath():Null<String> {
+		for (path in crashLogCandidates())
+			if (sys.FileSystem.exists(path)) return path;
+		return null;
+	}
+
+	static function archiveCrashLog(path:String):Void {
+		var dir = path.substr(0, Std.int(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))) + 1);
+		try {
+			var d = Date.now();
+			var base = 'crash-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}'
+				+ '-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}-${pad3(Std.int(d.getTime() % 1000))}';
+			var target = dir + base + '.log';
+			var n = 1;
+			while (sys.FileSystem.exists(target)) target = dir + base + '-${n++}.log';
+			sys.FileSystem.rename(path, target);
+		} catch (_:Dynamic) {
+			// rename failed (e.g. collision): at least remove it so the same
+			// report is not shown again on every launch
+			try sys.FileSystem.deleteFile(path) catch (_:Dynamic) {}
+		}
+	}
+
+	static inline function pad2(v:Int):String {
+		return (v < 10 ? "0" : "") + v;
+	}
+
+	static inline function pad3(v:Int):String {
+		return (v < 10 ? "00" : v < 100 ? "0" : "") + v;
+	}
+
+	// test hook: verifies that Haxe stacks (callStack, exceptionStack, Exception.stack)
+	// resolve correctly without the hxcpp shadow stack. Throws from CrashOverlay
+	// so the secondary-class filename mapping (CrashOverlay.cpp -> CrashHandler.hx)
+	// is exercised too.
+	static function runStackSelfTest():Void {
+		var out = new StringBuf();
+		out.add("CURRENT\n" + CallStack.toString(CallStack.callStack()) + "\n\n");
+		try {
+			CrashOverlay.stackSelfTest(3);
+		} catch (e:Dynamic) {
+			var exc = @:privateAccess haxe.Exception.caught(e);
+			out.add("EXCEPTION_CAUGHT\n" + CallStack.toString(exc.stack) + "\n\n");
+			out.add("EXCEPTION_STACK\n" + CallStack.toString(CallStack.exceptionStack()) + "\n\n");
+			out.add("LAST_EXCEPTION\n" + funkin.backend.utils.CoolUtil.getLastExceptionStack() + "\n\n");
+		}
+		try {
+			CrashOverlay.stackSelfTestException();
+		} catch (e:Dynamic) {
+			var exc = @:privateAccess haxe.Exception.caught(e);
+			out.add("THROWN_EXCEPTION\n" + CallStack.toString(exc.stack) + "\n");
+		}
+		var exe = Sys.executablePath();
+		var cut = Std.int(Math.max(exe.lastIndexOf("/"), exe.lastIndexOf("\\")));
+		var path = exe.substr(0, cut + 1) + "haxe-stack-test.txt";
+		try sys.io.File.saveContent(path, out.toString())
+		catch (err:Dynamic) trace('[crash] could not write stack self test: $err');
+		Sys.exit(0);
 	}
 	#end
 
@@ -80,8 +240,7 @@ final class CrashHandler {
 	}
 
 	// Reset the mod
-	public static function resetMod():Void {
-		if (recovered) return;
+	public static function resetMod():Void {		if (recovered) return;
 		recovered = true;
 
 		try {
@@ -125,8 +284,31 @@ final class CrashHandler {
 		}
 	}
 
-	static function showOverlay(report:String) {
-		if (overlay != null) {
+	/**
+	 * Shows an already-formatted report. Used for native crashes: their stack is
+	 * captured at crash time by NativeCrash*, written to crash.log next to the
+	 * exe, and surfaced here on the next launch (see checkLastCrash).
+	 */
+	public static function presentRaw(report:String) {
+		if (blocking) return;
+		blocking = true;
+		recovered = false;
+
+		__rawReport = report;
+		if (report.length > 8000) report = report.substr(0, 8000) + "\n...";
+		trace(report);
+		quarantine();
+
+		try {
+			showOverlay(report);
+		} catch (err:Dynamic) {
+			trace('Crash overlay failed: $err');
+			blocking = false;
+			quitGame();
+		}
+	}
+
+	static function showOverlay(report:String) {		if (overlay != null) {
 			overlay.dispose();
 			overlay = null;
 		}
@@ -289,6 +471,20 @@ class CrashOverlay extends Sprite {
     var maxScroll:Float = 0;
     var viewHeight:Float = 0;
     var infoScrollRect:Rectangle;
+
+	#if (cpp && windows)
+	// Used by CrashHandler.runStackSelfTest; lives in the CrashOverlay class
+	// (a secondary class in CrashHandler.hx) to verify cpp-to-hx file mapping.
+	@:noCompletion public static function stackSelfTest(depth:Int):Void {
+		if (depth <= 0) throw "haxe-stack-self-test";
+		stackSelfTest(depth - 1);
+	}
+
+	@:noCompletion public static function stackSelfTestException():Void {
+		throw new haxe.Exception("haxe-exception-self-test");
+	}
+	#end
+
 	public function new(report:String) {
 		super();
 		fullText = report;
@@ -302,14 +498,22 @@ class CrashOverlay extends Sprite {
 	}
 
 	function loadBackground():BitmapData {
-		var path = "assets/images/game/codenameerrorbg.png";
 		try {
 			var resolved = Paths.image("game/codenameerrorbg");
-			if (resolved != null) path = resolved;
+			if (resolved != null && Assets.exists(resolved)) return Assets.getBitmapData(resolved);
 		} catch (_:Dynamic) {}
+
+		var base = lime.system.System.applicationDirectory + "assets/images/game/codenameerrorbg.png";
 		try {
-			if (Assets.exists(path)) return Assets.getBitmapData(path);
+			if (sys.FileSystem.exists(base)) {
+				var bmp = BitmapData.fromFile(base);
+				if (bmp != null && bmp.width > 0) {
+					ownsPixels = true;
+					return bmp;
+				}
+			}
 		} catch (_:Dynamic) {}
+
 		ownsPixels = true;
 		return new BitmapData(16, 16, false, 0xFF14001E);
 	}

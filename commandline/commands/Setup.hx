@@ -45,6 +45,8 @@ class Setup {
 		]);
 		var CHECK_VSTUDIO = !args.existsOption("no-vscheck");
 		var CHECK_GIT = !args.existsOption("no-gitcheck");
+
+		if (Sys.systemName() == "Windows") setupPdbDump();
 		var REINSTALL_ALL = args.existsOption("reinstall");
 		var IGNORE_SUM = REINSTALL_ALL || args.existsOption("ignore-sum");
 		var SILENT = args.existsOption("silent-progress");
@@ -324,22 +326,67 @@ class Setup {
 		try File.saveContent(libSumFile, libSum) catch (_) {}
 	}
 
-	public static function vswhere(args:Array<String>) {
-		var files = Sys.getEnv("ProgramFiles(x86)");
-		if (files == null) files = "C:/Program Files (x86)";
+	public static function setupPdbDump() {
+		final src = "tools/sym/windows/pdb_dump.cpp";
+		final outDir = "tools/bin/windows";
+		final exe = '$outDir/pdb_dump.exe';
+		if (!FileSystem.exists(src)) return;
 
-		// vswhere.exe is used to find any visual studio related installations on the system, including full visual studio ide installations, visual studio build tools installations, and other related components  - Nex
-		final vswhere = '$files/Microsoft Visual Studio/Installer/vswhere.exe';
-		if (!FileSystem.exists(vswhere)) return false;
+		if (FileSystem.exists(exe)
+			&& FileSystem.stat(exe).mtime.getTime() >= FileSystem.stat(src).mtime.getTime())
+			return;
 
-		for (arg in args) {
-			final process = new Process(vswhere, arg.split(" "));
-			final out = StringTools.trim(process.stdout.readAll().toString());
+		addMissingFolders(outDir);
 
-			if (process.exitCode(true) != 0 || out == "") return false;  // vswhere returns an error code only when theres an actual process error, not if it cant find the component; if it cant find it returns an empty string  - Nex
+		final dbghelp = '$outDir/dbghelp.dll';
+		if (!FileSystem.exists(dbghelp)) {
+			final sys32 = Sys.getEnv("SystemRoot") + "/System32/dbghelp.dll";
+			try if (FileSystem.exists(sys32)) File.copy(sys32, dbghelp) catch (_) {}
 		}
 
-		return true;
+		final vcvars = findVcvars();
+		if (vcvars == null) {
+			Sys.println("[crash.sym] Visual Studio C++ tools not found, skipping pdb_dump.exe build");
+			return;
+		}
+
+		addMissingFolders("tools/sym/windows");
+		File.saveContent("tools/sym/windows/_pdbdump_build.bat",
+			'@echo off\r\n'
+			+ 'call "' + StringTools.replace(vcvars, "/", "\\") + '" >nul 2>&1\r\n'
+			+ 'cl /nologo /O2 /EHsc /Fe:tools\\bin\\windows\\pdb_dump.exe /Fo:tools\\bin\\windows\\pdb_dump.obj tools\\sym\\windows\\pdb_dump.cpp\r\n');
+		final ok = Sys.command("cmd", ["/c", "tools\\sym\\windows\\_pdbdump_build.bat"]);
+		try FileSystem.deleteFile("tools/sym/windows/_pdbdump_build.bat") catch (_) {}
+		if (ok == 0 && FileSystem.exists(exe))
+			Sys.println("pdb_dump.exe built.");
+		else
+			Sys.println("[crash.sym] pdb_dump build failed; crash.sym extraction will be skipped");
+		try FileSystem.deleteFile("tools/bin/windows/pdb_dump.obj") catch (_) {}
+	}
+
+	public static function findVcvars():Null<String> {
+		final bases:Array<String> = [];
+		for (env in ["VSINSTALLDIR", "ProgramFiles(x86)", "ProgramFiles"]) {
+			var v = Sys.getEnv(env);
+			if (v == null || v == "") continue;
+			while (v.length > 0 && (v.charAt(v.length - 1) == "/" || v.charAt(v.length - 1) == "\\"))
+				v = v.substr(0, v.length - 1);
+			if (v != "") bases.push(v);
+		}
+		for (d in ["C", "D", "E", "F", "G", "H", "I", "J"]) bases.push('$d:');
+		for (b in bases)
+			for (ver in ["18", "17", "16"])
+				for (ed in ["BuildTools", "Community", "Professional", "Enterprise"]) {
+					final p = '$b/Microsoft Visual Studio/$ver/$ed/VC/Auxiliary/Build/vcvars64.bat';
+					if (FileSystem.exists(p)) return p;
+				}
+		return null;
+	}
+
+	public static function vswhere(args:Array<String>):Bool {
+		if (findVcvars() == null) return false;
+		return FileSystem.exists("C:/Program Files (x86)/Windows Kits/10/Include")
+			|| FileSystem.exists("C:/Program Files (x86)/Windows Kits/10/Lib");
 	}
 
 	public static function prettyPrint(text:String) {

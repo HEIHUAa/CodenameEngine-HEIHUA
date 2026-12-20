@@ -231,7 +231,19 @@
 	<haxedef name="lime_disable_assets_version"/>
 
 	<haxedef name="HXCPP_M32" if="32bit"/>
-	<haxedef name="HXCPP_DEBUG_LINK" if="debug"/>
+	<!-- Native crash reports (opt-in with -Dcrash_sym): let the OS unwind the real
+	     stack at crash time and resolve it through crash.sym (tools/sym/MakeSym.hx).
+	     The default build generates no crash.sym -- debug crashes locally straight
+	     from engine.pdb (cdb/VS), which costs link time only, never runtime speed.
+	     Windows never pays for hxcpp's shadow stack; Linux/macOS keep
+	     HXCPP_STACK_LINE/TRACE until NativeCrashPosix exists. -->
+	<define name="CRASH_SYM" if="crash_sym windows"/>
+	<!-- Debug info exists for symbol extraction / native debugging; it does not
+	     affect codegen. -->
+	<haxedef name="HXCPP_DEBUG_LINK" if="windows"/>
+	<haxedef name="HXCPP_PDB_FILE" value="engine.pdb" if="windows"/>
+	<!-- No HXCPP_MAP_FILE: native debugging reads the pdb directly, and the .map only
+	     added a 63 MB linker artefact nobody read. -->
 	<!--C++20 seems doesn't seem to do anything but causes compile warnings-->
 	<!--<haxedef name="HXCPP_CPP20"/>-->
 	<!--<haxedef name="HXCPP_CLANG"/>-->
@@ -245,11 +257,21 @@
 	<!-- This is really important to fix honestly, try to get cairo text rendering not memory leak in the future -->
 	<!--<haxedef name="HXCPP_GC_DYNAMIC_SIZE"/>-->
 	<haxedef name="HXCPP_CHECK_POINTER"/>
-	<haxedef name="HXCPP_STACK_LINE"/>
-	<haxedef name="HXCPP_STACK_TRACE"/>
+	<!-- Windows never gets hxcpp's shadow stack (crash.sym covers it when built with
+	     -Dcrash_sym); other cpp targets keep it until NativeCrashPosix exists. -->
+	<haxedef name="HXCPP_STACK_LINE" unless="windows"/>
+	<haxedef name="HXCPP_STACK_TRACE" unless="windows"/>
 	<!--<haxedef name="HXCPP_CATCH_SEGV"/>-->
 	<haxedef name="HXCPP_FAST_LINK" unless="debug || HXCPP_OPTIMIZE_LINK"/>
 	<!--<haxedef name="HXCPP_ALIGN_ALLOC"/>--> <!--hxcpp.h(71): warning C4005: 'HXCPP_ALIGN_ALLOC': macro redefinition-->
 
 	<haxedef name="analyzer-optimize" unless="debug"/>
+
+	<!-- Crash symbol table (opt-in: -Dcrash_sym or -DCRASH_SYM): after a Windows build relinks,
+	     rebuild <BUILD_DIR>/windows/bin/crash.sym from the fresh exe + engine.pdb (tools/sym/PostBuild.hx
+	     dispatches to the platform extractor in tools/sym/<platform>/). Works for plain
+	     `lime build windows -Dcrash_sym` too, not just the local build-low wrapper. No-op on
+	     other hosts/platforms and whenever the link was skipped; lime ignores the exit code so
+	     a failure never breaks the build. -->
+	<postbuild cmd="haxe -cp tools/sym --run PostBuild" if="crash_sym || CRASH_SYM"/>
 </project>

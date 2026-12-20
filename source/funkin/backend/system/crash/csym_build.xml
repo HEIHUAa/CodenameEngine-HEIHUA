@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+	<pragma once="true" />
+
+	<!-- Include path for csym_common.h (platform-neutral crash-reporter core,
+	     included from every NativeCrash<Platform> @:cppFileCode block). Wired
+	     into the build via LinkerMacro.xml on NativeCrashWindows.hx. -->
+	<files id="haxe">
+		<compilerflag value="-I${this_dir}" />
+	</files>
+
+	<files id="__main__">
+		<compilerflag value="-I${this_dir}" />
+	</files>
+</xml>
