@@ -64,9 +64,17 @@ class Flags {
 
 	@:lazy public static var VERSION_MESSAGE:String = 'Codename Engine v$VERSION';
 
-	public static var REPO_NAME:String = "CodenameEngine";
 	public static var REPO_OWNER:String = "CodenameCrew";
-	public static var REPO_URL:String = 'https://github.com/$REPO_OWNER/$REPO_NAME';
+	public static var REPO_NAME:String = "CodenameEngine";
+	public static var REPO_URL(get, never):String;
+	public static function get_REPO_URL():String { return 'https://github.com/$REPO_OWNER/$REPO_NAME'; }
+
+	public static var UPDATER_REPO_OWNER:String = "CodenameCrew";
+	public static var UPDATER_REPO_NAME:String = "CodenameEngine";
+	
+	// -- Codename Engine's Release Asset File Names --
+	@:lazy public static var UPDATER_VERSION_TAG:String = 'v${Application.current.meta.get('version')}';
+	public static var UPDATER_FILE_NAME:String = "update";
 
 	@:lazy public static var PATHS_CASE_SENSITIVE_FIX:Null<Bool> = null;
 	@:lazy public static var PATHS_CACHE_LIFETIME:Null<Int> = null;
@@ -78,10 +86,11 @@ class Flags {
 
 	/**
 	 * Preferred file extensions for the game's audio files.
+	 * NOTE: Having a fuckton of extensions can slow down the game, so i recommend override these with the types you actually use.
 	 */
 	public static var SOUND_EXTS:Array<String> = [#if web "mp3", "ogg", #else "ogg", "mp3", #end "flac", "opus", "wav"];
 	public static var VIDEO_EXTS:Array<String> = ["mp4", "webm", "mkv", "mov"]; // is there any more? // yes frakits
-	public static var IMAGE_EXTS:Array<String> = ["png", "jpg", "jpeg", "bmp", "dib", "svg", "gif", "webp"];
+	public static var IMAGE_EXTS:Array<String> = ["png", "jpg", "jpeg", "bmp", "svg", "gif", "webp"];
 
 	// DEPRECATED (Remove these later probably 5 API VERSION)
 	@:lazy public static var SOUND_EXT:Null<String> = null;

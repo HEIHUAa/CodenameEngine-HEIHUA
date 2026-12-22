@@ -140,38 +140,6 @@ class StrumLine extends FlxTypedGroup<Strum> {
 			vocals = FlxG.sound.list.recycle(FlxSound);
 			vocals.alive = vocals.exists = true;
 		}
-
-		__inputProcessPressed = function(note:Note) {
-			if (__pressed[note.strumID] && note.isSustainNote && note.strumTime < __updateNote_songPos && !note.wasGoodHit && note.sustainParent.wasGoodHit) {
-				if (PlayState.instance != null) PlayState.instance.goodNoteHit(this, note);
-				else __dispatchOnHit(note);
-			}
-		};
-
-		__inputProcessJustPressed = function(note:Note) {
-			var strumID = note.strumID;
-			if (!__justPressed[strumID] || note.isSustainNote || note.wasGoodHit || !note.canBeHit) return;
-
-			var cur = __notePerStrum[strumID];
-			if (cur == null) {
-				__notePerStrum[strumID] = note;
-				return;
-			}
-
-			var songPos = __updateNote_songPos;
-			var noteDist = Math.abs(note.strumTime - songPos);
-
-			var noteShouldAvoid = note.avoid;
-			var curShouldAvoid = cur.avoid;
-			if (!noteShouldAvoid && curShouldAvoid) {
-				__notePerStrum[strumID] = note;
-				return;
-			}
-
-			var curDist = Math.abs(cur.strumTime - songPos);
-			if (noteShouldAvoid == curShouldAvoid && noteDist < curDist)
-				__notePerStrum[strumID] = note;
-		};
 	}
 
 	/**
@@ -263,15 +231,13 @@ class StrumLine extends FlxTypedGroup<Strum> {
 	/**
 	 * Updates the notes.
 	**/
-	private var __updateNoteFn:Note->Void = null;
 	public inline function updateNotes() {
 		__updateNote_songPos = Conductor.songPosition;
 		if(__updateNote_event == null) {
 			if (PlayState.instance != null) __updateNote_event = PlayState.instance.__updateNote_event;
 			else __updateNote_event = EventManager.get(NoteUpdateEvent);
 		}
-		if (__updateNoteFn == null) __updateNoteFn = updateNote;
-		notes.forEach(__updateNoteFn);
+		notes.forEach(updateNote);
 	}
 
 	var __updateNote_strum:Strum;
@@ -281,7 +247,7 @@ class StrumLine extends FlxTypedGroup<Strum> {
 	 * Updates a note.
 	 * This updates the position, state, and handles the input.
 	**/
-	public function updateNote(daNote:Note) {
+	public dynamic function updateNote(daNote:Note) {
 		__updateNote_strum = members[daNote.noteData];
 		if (__updateNote_strum == null) return;
 
@@ -332,8 +298,36 @@ class StrumLine extends FlxTypedGroup<Strum> {
 	var __justReleased:Array<Bool> = [];
 	var __notePerStrum:Array<Note> = [];
 
-	private var __inputProcessPressed:Note->Void;
-	private var __inputProcessJustPressed:Note->Void;
+	dynamic function __inputProcessPressed(note:Note) {
+		if (__pressed[note.strumID] && note.isSustainNote && note.strumTime < __updateNote_songPos && !note.wasGoodHit && note.sustainParent.wasGoodHit) {
+			if (PlayState.instance != null) PlayState.instance.goodNoteHit(this, note);
+			else __dispatchOnHit(note);
+		}
+	}
+	dynamic function __inputProcessJustPressed(note:Note) {
+		var strumID = note.strumID;
+		if (!__justPressed[strumID] || note.isSustainNote || note.wasGoodHit || !note.canBeHit) return;
+		
+		var cur = __notePerStrum[strumID];
+		if (cur == null) {
+			__notePerStrum[strumID] = note;
+			return;
+		}
+
+		var songPos = __updateNote_songPos;
+		var noteDist = Math.abs(note.strumTime - songPos);
+
+		var noteShouldAvoid = note.avoid;
+		var curShouldAvoid = cur.avoid;
+		if (!noteShouldAvoid && curShouldAvoid) {
+			__notePerStrum[strumID] = note;
+			return;
+		}
+
+		var curDist = Math.abs(cur.strumTime - songPos);
+		if (noteShouldAvoid == curShouldAvoid && noteDist < curDist)
+			__notePerStrum[strumID] = note;
+	}
 
 	/**
 	 * Updates the input for the strumline, and handles the input.
@@ -365,12 +359,9 @@ class StrumLine extends FlxTypedGroup<Strum> {
 		if (PlayState.instance != null) PlayState.instance.gameAndCharsEvent("onInputUpdate", event);
 		if (event.cancelled) return;
 
-		if (event.pressed != null) __pressed = event.pressed;
-		else __pressed.resize(0);
-		if (event.justPressed != null) __justPressed = event.justPressed;
-		else __justPressed.resize(0);
-		if (event.justReleased != null) __justReleased = event.justReleased;
-		else __justReleased.resize(0);
+		__pressed = event.pressed ?? [];
+		__justPressed = event.justPressed ?? [];
+		__justReleased = event.justReleased ?? [];
 
 		if (__pressed.contains(true)) {
 			if (__justPressed.contains(true)) {
@@ -488,18 +479,20 @@ class StrumLine extends FlxTypedGroup<Strum> {
 		if (PlayState.instance != null) event = PlayState.instance.gameAndCharsEvent("onStrumCreation", event);
 
 		if (!event.cancelled) {
-			babyArrow.frames = Paths.getFrames(event.sprite);
-			babyArrow.animation.addByPrefix('green', 'arrowUP');
-			babyArrow.animation.addByPrefix('blue', 'arrowDOWN');
-			babyArrow.animation.addByPrefix('purple', 'arrowLEFT');
-			babyArrow.animation.addByPrefix('red', 'arrowRIGHT');
+			babyArrow.loadSprite(Paths.image(event.sprite));
+
+			// do we even need these
+			babyArrow.addAnim('green', 'arrowUP');
+			babyArrow.addAnim('blue', 'arrowDOWN');
+			babyArrow.addAnim('purple', 'arrowLEFT');
+			babyArrow.addAnim('red', 'arrowRIGHT');
 
 			babyArrow.antialiasing = true;
 			babyArrow.setGraphicSize(Std.int((babyArrow.width * Flags.DEFAULT_NOTE_SCALE) * strumScale));
 
-			babyArrow.animation.addByPrefix('static', 'arrow${event.animPrefix.toUpperCase()}');
-			babyArrow.animation.addByPrefix('pressed', '${event.animPrefix} press', 24, false);
-			babyArrow.animation.addByPrefix('confirm', '${event.animPrefix} confirm', 24, false);
+			babyArrow.addAnim('static', 'arrow${event.animPrefix.toUpperCase()}', 24, true);
+			babyArrow.addAnim('pressed', '${event.animPrefix} press', 24, false);
+			babyArrow.addAnim('confirm', '${event.animPrefix} confirm', 24, false);
 		}
 
 		babyArrow.cpu = cpu;
