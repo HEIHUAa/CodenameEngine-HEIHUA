@@ -94,26 +94,26 @@
 	<!--<set name="SWF_VERSION" value="11.8"/>-->
 
 	<!--Place custom nodes like icons here (higher priority to override the HaxeFlixel icon)-->
-	<icon path="art/icon16.png" size='16'/>
-	<icon path="art/icon32.png" size='24'/>
-	<icon path="art/icon32.png" size='32'/>
-	<icon path="art/icon.png" size='40'/>
-	<icon path="art/icon.png" size='48'/>
-	<icon path="art/icon.png" size='64'/>
-	<icon path="art/icon.png" size='96'/>
-	<icon path="art/icon.png" size='128'/>
-	<icon path="art/icon.png" size='196'/>
-	<icon path="art/icon.png" size='256'/>
-	<icon path="art/icon.png" size='512'/>
-	<icon path="art/icon.png" size='768'/>
-	<icon path="art/icon.png" size='1024'/>
+	<icon path="art/icons/icon16.png" size='16'/>
+	<icon path="art/icons/icon32.png" size='24'/>
+	<icon path="art/icons/icon32.png" size='32'/>
+	<icon path="art/icons/icon.png" size='40'/>
+	<icon path="art/icons/icon.png" size='48'/>
+	<icon path="art/icons/icon.png" size='64'/>
+	<icon path="art/icons/icon.png" size='96'/>
+	<icon path="art/icons/icon.png" size='128'/>
+	<icon path="art/icons/icon.png" size='196'/>
+	<icon path="art/icons/icon.png" size='256'/>
+	<icon path="art/icons/icon.png" size='512'/>
+	<icon path="art/icons/icon.png" size='768'/>
+	<icon path="art/icons/icon.png" size='1024'/>
 
 	<!-- ____________________________ Window Settings ___________________________ -->
 
-	<!-- Remove color-depth="32" and transparent="true" if you are not planning to use window per-pixel transparency -->
-	<window hardware="true" color-depth="32" transparent="true" fps="0" orientation="landscape"/>
+	<!-- Remove transparent="true" if you are not planning to use window per-pixel transparency -->
+	<window hardware="true" fps="0" orientation="landscape"/>
 	<window unless="desktop" width="0" height="0" vsync="true" fullscreen="true"/>
-	<window if="desktop" type="opengl" width="1280" height="720" fullscreen="false" resizable="true" vsync="false" allowHighDPI="true"/>
+	<window if="desktop" transparent="true" width="1280" height="720" resizable="true" allowHighDPI="true"/>
 	<window if="mobile" resizable="false"/>
 	<window if="html5 || switch" resizable="true"/>
 
@@ -167,6 +167,7 @@
 	<section unless="TEST_BUILD">
 		<assets path="assets/"    rename="assets"	exclude="*.ogg" if="web"/>
 		<assets path="assets/"    rename="assets"	exclude="*.mp3" unless="web"/>
+		<assets path="art/icons"  rename="assets"   unless="windows"/>
 
 		<!-- TODO: make it copy this manually, instead of using assets node, so it doesn't manually check for fonts -->
 		<assets path='mods' rename='mods' embed='false' />
@@ -244,7 +245,7 @@
 		<!-- Debug info exists for symbol extraction / native debugging; it does not
 		     affect codegen. -->
 		<haxedef name="HXCPP_DEBUG_LINK" if="windows"/>
-		<haxedef name="HXCPP_PDB_FILE" value="engine.pdb" if="windows"/>
+		<haxedef name="HXCPP_PDB_FILE" value="engine.pdb" if="windows" unless="debug"/>
 		<!-- No HXCPP_MAP_FILE: native debugging reads the pdb directly, and the .map only
 		     added a 63 MB linker artefact nobody read. -->
 		<!--C++20 seems doesn't seem to do anything but causes compile warnings-->
@@ -266,6 +267,12 @@
 		<haxedef name="HXCPP_STACK_LINE" if="windows debug"/>
 		<haxedef name="HXCPP_STACK_TRACE" if="windows debug"/>
 		<!--<haxedef name="HXCPP_CATCH_SEGV"/>-->
+		<section if="debug">
+			<!-- in Windows, it uses pdb instead of debug linking, although pdb file aren't meant to shared, only stored in developers -->
+			<!-- CodenameEngine.pdb are created in export/debug/platform/obj -->
+			<haxedef name="HXCPP_DEBUG_LINK" unless="windows"/>
+			<haxedef name="HXCPP_PDB_FILE" value="CodenameEngine.pdb" if="windows"/>
+		</section>
 		<haxedef name="HXCPP_FAST_LINK" unless="debug || HXCPP_OPTIMIZE_LINK"/>
 		<!--<haxedef name="HXCPP_ALIGN_ALLOC"/>--> <!--hxcpp.h(71): warning C4005: 'HXCPP_ALIGN_ALLOC': macro redefinition-->
 	</section>
