@@ -1,8 +1,9 @@
 name: Mac OS Debug Builds
 
+permissions:
+  contents: read
 on:
   workflow_dispatch:
-
 env:
   HAXE_VERSION: 4.3.7
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
@@ -10,7 +11,6 @@ env:
 jobs:
   intel_debug_build:
     name: Mac OS x64 Debug Build
-    permissions: write-all
     runs-on: macos-26
     steps:
       - name: Pulling the new commit
@@ -38,8 +38,9 @@ jobs:
       - name: Uploading artifact (entire build)
         uses: actions/upload-artifact@v7
         with:
-          name: Codename Engine-x64 Debug
+          name: Codename Engine-Mac-x64 Debug
           path: export/debug/macos/bin/
+          overwrite: true
       # - name: Clearing already existing cache
       #   uses: actions/github-script@v9
       #   with:
@@ -70,7 +71,6 @@ jobs:
 
   arm_debug_build:
     name: Mac OS ARM64 Debug Build
-    permissions: write-all
     runs-on: macos-26
     steps:
       - name: Pulling the new commit
@@ -98,8 +98,9 @@ jobs:
       - name: Uploading artifact (entire build)
         uses: actions/upload-artifact@v7
         with:
-          name: Codename Engine-ARM64 Debug
+          name: Codename Engine-Mac-ARM64 Debug
           path: export/debug/macos/bin/
+          overwrite: true
       # - name: Clearing already existing cache
       #   uses: actions/github-script@v9
       #   with:
@@ -130,7 +131,9 @@ jobs:
 
   universal_debug_build:
     name: Mac OS Universal Debug Build
-    permissions: write-all
+    permissions:
+      contents: read
+      actions: write
     runs-on: macos-26
     needs:
       - intel_debug_build
@@ -147,12 +150,12 @@ jobs:
       - name: Download Mac OS x64 Full Build
         uses: actions/download-artifact@v8
         with:
-          name: Codename Engine-x64 Debug
+          name: Codename Engine-Mac-x64 Debug
           path: intel
       - name: Download Mac OS ARM64 Full Build
         uses: actions/download-artifact@v8
         with:
-          name: Codename Engine-ARM64 Debug
+          name: Codename Engine-Mac-ARM64 Debug
           path: arm
       - name: Removing ARM64 and x64 artifacts
         uses: geekyeggo/delete-artifact@v6
@@ -173,8 +176,16 @@ jobs:
           cp LICENSE NOTICE macosUniversal
       - name: Tar files
         run: tar -zcvf CodenameEngine.tar.gz -C macosUniversal .
+      # - name: Uploading Universal Mac OS bundle (executable)
+      # uses: actions/upload-artifact@v7
+      # with:
+      #   name: Codename Engine Debug (Executable Only)
+      #   path: |
+      #     macosUniversal/CodenameEngine.app/Contents/MacOS/CodenameEngine
+      #     macosUniversal/CodenameEngine.app/Contents/MacOS/lime.ndll
       - name: Uploading Universal Mac OS bundle (entire build)
         uses: actions/upload-artifact@v7
         with:
-          name: Codename Engine Debug
+          name: Codename Engine-Mac Debug
           path: CodenameEngine.tar.gz
+          overwrite: true
